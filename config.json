@@ -8,7 +8,7 @@
     {"code": "DAD", "name": "다낭", "target": 160000, "enabled": true},
     {"code": "DPS", "name": "발리", "target": 380000, "enabled": false}
   ],
-  "sampling": {"first_day_offset": 14, "step_days": 7, "samples": 8},
+  "sampling": {"first_day_offset": 14, "step_days": 6, "samples": 8},
   "airlines": {
     "7C": "제주항공", "LJ": "진에어", "TW": "티웨이", "BX": "에어부산", "RS": "에어서울",
     "ZE": "이스타", "VJ": "비엣젯", "AK": "에어아시아", "D7": "에어아시아X", "TR": "스쿠트",
