@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LCC 특가 알리미</title>
+<meta name="theme-color" content="#3548C8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LCC 특가">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{--bg:#EEF3FA;--surface:#fff;--ink:#121F3D;--muted:#5A6785;--line:#D5DDEC;--accent:#C13F18;--accent-soft:#FDE4DB;--on-accent:#fff;--bar:#3548C8;--warn-soft:#FBEFC8;--warn:#8A5A00;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0E1530;--surface:#19224A;--ink:#E8ECFA;--muted:#9AA7CC;--line:#2A3566;--accent:#FF8F6B;--accent-soft:#3A2230;--on-accent:#2A0E08;--bar:#8C9BFF;--warn-soft:#3A3114;--warn:#F2C464;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;line-height:1.5;padding-top:env(safe-area-inset-top,0px)}
+main{max-width:640px;margin:0 auto;padding:16px 16px 100px}
+h1{font-size:22px;font-weight:800;margin:8px 0 2px}h2{font-size:16px;margin:22px 0 10px}
+.muted{color:var(--muted);font-size:13px}.sub{margin:0}
+.badge{display:inline-block;font-size:12px;padding:2px 10px;border-radius:99px;background:var(--line);color:var(--muted);margin-top:8px}
+.badge.stale{background:var(--warn-soft);color:var(--warn)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.hit{border-color:var(--accent);box-shadow:inset 4px 0 0 var(--accent)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.price{font-size:24px;font-weight:800;letter-spacing:-.5px}
+.tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;background:var(--accent-soft);color:var(--accent);margin-right:6px}
+.hero{background:var(--accent-soft);border:1px solid var(--accent);border-radius:16px;padding:16px;margin-top:16px}.hero b{font-size:28px}
+svg.spark{width:96px;height:36px;flex:none}svg.chart{width:100%;height:auto;display:block}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:4px 0 8px}
+.chip{flex:none;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 14px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.drow{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--line)}.drow:first-child{border-top:0}
+.drow.best b{color:var(--accent)}
+.note{border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;color:var(--muted);margin-bottom:10px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav div{display:flex;max-width:640px;margin:0 auto}
+nav button{flex:1;font:inherit;font-size:13px;background:none;border:0;color:var(--muted);padding:10px 0 12px;cursor:pointer}
+nav button[aria-current="page"]{color:var(--accent);font-weight:700}nav span{display:block;font-size:20px;line-height:1.2}
+:focus-visible{outline:2px solid var(--bar);outline-offset:2px}
+.hidden{display:none}ol{padding-left:20px;margin:6px 0}li{margin:4px 0}
+</style>
+</head>
+<body>
+<main>
+  <h1>✈️ LCC 특가 알리미</h1>
+  <p class="muted sub" id="sub"></p>
+  <span class="badge" id="updated">불러오는 중…</span>
+  <div id="filter" class="chips" role="group" aria-label="항공사 필터"></div>
+  <section id="tab-home"></section>
+  <section id="tab-detail" class="hidden"></section>
+  <section id="tab-help" class="hidden"></section>
+</main>
+<nav><div>
+  <button data-tab="home" aria-current="page"><span>🔔</span>특가</button>
+  <button data-tab="detail"><span>📈</span>노선 상세</button>
+  <button data-tab="help"><span>ℹ️</span>안내</button>
+</div></nav>
+<script>
+let data=null,tab="home",selected=null,airSel=null;
+const $=id=>document.getElementById(id);
+const won=n=>Math.round(n).toLocaleString("ko-KR")+"원";
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+const WD=["일","월","화","수","목","금","토"];
+function dstr(s){const d=new Date(s+"T00:00:00");return (d.getMonth()+1)+"/"+d.getDate()+"("+WD[d.getDay()]+")"}
+
+/* 선택한 항공사 기준으로 날짜별 최저가 계산 */
+function perDate(route){
+  const out=[];
+  for(const [day,fares] of Object.entries(route.fares||{})){
+    let best=null;
+    for(const [air,p] of Object.entries(fares||{})){
+      if(airSel&&!airSel.has(air))continue;
+      if(best===null||p<best.price)best={date:day,airline:air,price:p};
+    }
+    if(best)out.push(best);
+  }
+  return out.sort((a,b)=>a.date<b.date?-1:1);
+}
+const cheapest=list=>list.reduce((m,x)=>(!m||x.price<m.price)?x:m,null);
+function allAirlines(){
+  const s=new Set();
+  for(const r of Object.values(data.routes||{}))for(const f of Object.values(r.fares||{}))for(const a of Object.keys(f||{}))s.add(a);
+  return [...s].sort();
+}
+function spark(vals,color){
+  if(vals.length<2)return el("div");
+  const mn=Math.min(...vals),mx=Math.max(...vals),w=96,h=36;
+  const pts=vals.slice(-30).map((v,i,a)=>(i/(a.length-1)*w).toFixed(1)+","+(h-3-(v-mn)/(mx-mn||1)*(h-6)).toFixed(1)).join(" ");
+  const d=el("div");d.innerHTML='<svg class="spark" viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2" stroke-linejoin="round"/></svg>';return d;
+}
+function chart(vals,target){
+  const W=600,H=220,L=8,R=8,T=14,B=22,mn=Math.min(...vals,target||Infinity)*0.95,mx=Math.max(...vals)*1.03;
+  const x=i=>L+i/(vals.length-1)*(W-L-R),y=v=>T+(1-(v-mn)/(mx-mn||1))*(H-T-B);
+  const line=vals.map((v,i)=>x(i).toFixed(1)+","+y(v).toFixed(1)).join(" ");
+  let s='<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="최저가 변화"><polygon points="'+L+','+(H-B)+' '+line+' '+(W-R)+','+(H-B)+'" fill="var(--bar)" opacity=".12"/><polyline points="'+line+'" fill="none" stroke="var(--bar)" stroke-width="2.5" stroke-linejoin="round"/>';
+  if(target)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+y(target)+'" y2="'+y(target)+'" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="6 5"/><text x="'+(W-R)+'" y="'+(y(target)-5)+'" text-anchor="end" font-size="12" fill="var(--accent)" font-weight="700">목표가 '+Number(target).toLocaleString("ko-KR")+'</text>';
+  s+='</svg>';const d=el("div");d.innerHTML=s;return d;
+}
+
+function renderFilter(){
+  const box=$("filter");box.replaceChildren();
+  if(!data)return;
+  const all=allAirlines();
+  all.forEach(a=>{
+    const b=el("button","chip",a);b.setAttribute("aria-pressed",String(!airSel||airSel.has(a)));
+    b.addEventListener("click",()=>{
+      const cur=airSel?new Set(airSel):new Set(all);
+      if(cur.has(a)){if(cur.size===1)return;cur.delete(a)}else cur.add(a);
+      airSel=cur.size===all.length?null:cur;
+      try{localStorage.setItem("lcc.air",JSON.stringify(airSel?[...airSel]:null))}catch(e){}
+      renderFilter();render();
+    });
+    box.appendChild(b);
+  });
+}
+
+function renderHome(){
+  const box=$("tab-home");box.replaceChildren();
+  const codes=Object.keys(data.routes||{});
+  if(!codes.length){box.appendChild(el("div","note","아직 가격 데이터가 없어요. GitHub의 Actions 탭에서 '가격 업데이트'를 한 번 실행해주세요."));return}
+  const rows=codes.map(c=>{const r=data.routes[c],list=perDate(r),best=cheapest(list);return {c,r,best}});
+  const hits=rows.filter(x=>x.best&&x.r.target&&x.best.price<=x.r.target).length;
+  const hero=el("div","hero");hero.appendChild(el("div","muted","목표가 이하 노선"));
+  hero.appendChild(el("b",null,hits+"곳"));hero.appendChild(el("span","muted"," / 관심 "+codes.length+"곳"));box.appendChild(hero);
+  box.appendChild(el("h2",null,"내 관심 노선 (편도 직항 LCC)"));
+  rows.sort((a,b)=>(a.best?a.best.price/(a.r.target||1):9)-(b.best?b.best.price/(b.r.target||1):9));
+  rows.forEach(({c,r,best})=>{
+    const hit=best&&r.target&&best.price<=r.target,card=el("div","card"+(hit?" hit":""));
+    card.style.cursor="pointer";card.addEventListener("click",()=>{selected=c;show("detail")});
+    const row=el("div","row"),left=el("div");
+    const t=el("div");t.appendChild(el("b",null,r.name));t.appendChild(el("span","muted"," "+data.origin+"→"+c));left.appendChild(t);
+    if(best){left.appendChild(el("div","price",won(best.price)));
+      const m=el("div","muted",best.airline+" · "+dstr(best.date)+" 출발 · 목표 "+(r.target?won(r.target):"-")+" ");if(hit)m.appendChild(el("span","tag","목표가 달성"));left.appendChild(m)}
+    else left.appendChild(el("div","muted","조건에 맞는 직항 LCC가 없어요"));
+    row.appendChild(left);row.appendChild(spark((r.history||[]).map(h=>h.cheapest),hit?"var(--accent)":"var(--bar)"));
+    card.appendChild(row);box.appendChild(card);
+  });
+}
+
+function renderDetail(){
+  const box=$("tab-detail");box.replaceChildren();
+  const codes=Object.keys(data.routes||{});
+  if(!codes.length){box.appendChild(el("div","note","아직 가격 데이터가 없어요."));return}
+  if(!selected||!data.routes[selected])selected=codes[0];
+  const r=data.routes[selected],chips=el("div","chips");
+  codes.forEach(c=>{const b=el("button","chip",data.routes[c].name);b.setAttribute("aria-pressed",String(c===selected));b.addEventListener("click",()=>{selected=c;renderDetail()});chips.appendChild(b)});
+  box.appendChild(el("h2",null,"노선 상세"));box.appendChild(chips);
+  const hist=(r.history||[]).map(h=>h.cheapest),card=el("div","card");
+  card.appendChild(el("div","muted",data.origin+" → "+r.name+" · 날짜별 최저가 기록"));
+  if(hist.length>=2)card.appendChild(chart(hist,r.target));
+  else card.appendChild(el("div","note","가격 기록이 쌓이면 변화 그래프가 나와요. (지금 "+hist.length+"일치, 자동 업데이트마다 1개씩 늘어요)"));
+  box.appendChild(card);
+  box.appendChild(el("h2",null,"출발일별 최저가 (편도)"));
+  const list=perDate(r),min=cheapest(list),c2=el("div","card");
+  if(!list.length)c2.appendChild(el("div","muted","선택한 항공사의 직항편이 없어요."));
+  list.forEach(x=>{
+    const d=el("div","drow"+(min&&x.price===min.price?" best":"")),l=el("div");
+    l.appendChild(el("b",null,dstr(x.date)));l.appendChild(el("span","muted"," "+x.airline));
+    d.appendChild(l);const rt=el("div");
+    if(r.target&&x.price<=r.target)rt.appendChild(el("span","tag","목표가 이하 "));
+    rt.appendChild(el("b",null,won(x.price)));d.appendChild(rt);c2.appendChild(d);
+  });
+  box.appendChild(c2);
+}
+
+function renderHelp(){
+  const box=$("tab-help");box.replaceChildren();
+  box.appendChild(el("h2",null,"아이폰 홈 화면에 추가"));
+  const c=el("div","card"),ol=el("ol");
+  ["사파리에서 이 페이지를 열어요 (다른 브라우저는 안 될 수 있어요).","아래쪽 공유 버튼(네모에 화살표)을 눌러요.","'홈 화면에 추가'를 누르고 추가를 눌러요."].forEach(t=>ol.appendChild(el("li",null,t)));
+  c.appendChild(ol);box.appendChild(c);
+  box.appendChild(el("h2",null,"목표가와 노선 바꾸기"));
+  box.appendChild(el("div","note","목표가, 노선, 항공사는 GitHub 저장소의 config.json 파일에서 바꿔요. 저장하면 다음 자동 업데이트부터 반영돼요."));
+  box.appendChild(el("h2",null,"알림"));
+  box.appendChild(el("div","note","목표가 이하 가격이 나오면 텔레그램으로 알려줘요. (텔레그램 설정을 마친 경우)"));
+  box.appendChild(el("h2",null,"이 화면의 한계"));
+  box.appendChild(el("div","note","자동으로 가져온 몇몇 출발일의 직항 LCC 편도 가격만 보여줘요. 예약 전에는 항공사 사이트에서 날짜와 가격을 꼭 확인하세요."));
+}
+
+function render(){if(!data)return;({home:renderHome,detail:renderDetail,help:renderHelp})[tab]()}
+function show(t){
+  tab=t;["home","detail","help"].forEach(k=>$("tab-"+k).classList.toggle("hidden",k!==t));
+  document.querySelectorAll("nav button").forEach(b=>{if(b.dataset.tab===t)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current")});
+  $("filter").classList.toggle("hidden",t==="help");render();window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.tab)));
+
+async function init(){
+  try{const r=await fetch("data.json?t="+Date.now());if(!r.ok)throw new Error("HTTP "+r.status);data=await r.json()}
+  catch(e){$("updated").textContent="데이터를 불러오지 못했어요";
+    $("tab-home").appendChild(el("div","note","data.json 을 찾지 못했어요. GitHub의 Actions 탭에서 '가격 업데이트'를 한 번 실행하면 생겨요."));return}
+  $("sub").textContent=data.origin+" 출발 · 직항 LCC 편도 최저가";
+  if(data.updated){
+    const h=Math.round((Date.now()-new Date(data.updated).getTime())/36e5),b=$("updated");
+    b.textContent="마지막 업데이트 "+(h<1?"방금 전":h<48?h+"시간 전":Math.round(h/24)+"일 전");
+    if(h>36){b.classList.add("stale");b.textContent+=" · 자동 업데이트가 멈췄는지 확인해보세요"}
+  }
+  try{const s=JSON.parse(localStorage.getItem("lcc.air"));if(Array.isArray(s)&&s.length)airSel=new Set(s)}catch(e){}
+  renderFilter();show("home");
+}
+init();
+</script>
+</body>
+</html>

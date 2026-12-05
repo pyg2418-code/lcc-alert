@@ -1,0 +1,17 @@
+{
+  "origin": "ICN",
+  "routes": [
+    {"code": "KIX", "name": "오사카", "target": 120000, "enabled": true},
+    {"code": "NRT", "name": "도쿄", "target": 150000, "enabled": true},
+    {"code": "FUK", "name": "후쿠오카", "target": 90000, "enabled": true},
+    {"code": "BKK", "name": "방콕", "target": 200000, "enabled": true},
+    {"code": "DAD", "name": "다낭", "target": 160000, "enabled": true},
+    {"code": "DPS", "name": "발리", "target": 380000, "enabled": false}
+  ],
+  "sampling": {"first_day_offset": 14, "step_days": 7, "samples": 8},
+  "airlines": {
+    "7C": "제주항공", "LJ": "진에어", "TW": "티웨이", "BX": "에어부산", "RS": "에어서울",
+    "ZE": "이스타", "VJ": "비엣젯", "AK": "에어아시아", "D7": "에어아시아X", "TR": "스쿠트",
+    "MM": "피치", "JQ": "제트스타", "5J": "세부퍼시픽", "YP": "에어프레미아"
+  }
+}
